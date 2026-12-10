@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScrollTax — See what scrolling costs you</title>
+<meta name="description" content="A screen-time blocker for adults that shows what short-form video costs you in money and focus. $29.99/year, cancel anytime.">
+<meta property="og:title" content="ScrollTax — See what scrolling costs you">
+<meta property="og:image" content="outputs/a1-scrolltax-dashboard.png">
+<meta name="theme-color" content="#000000">
+<style>
+:root{
+  --bg:#000;--fg:#fff;--fg2:rgba(235,235,245,.64);--fg3:rgba(235,235,245,.38);
+  --hair:rgba(255,255,255,.1);--field:#0E0E10;--cost:#FF6A55;--ok:#4CD787;
+  --sf:-apple-system,"SF Pro Text",system-ui,"Segoe UI",sans-serif;
+  --sfd:-apple-system,"SF Pro Display",system-ui,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--fg);font-family:var(--sf);-webkit-font-smoothing:antialiased;line-height:1.5}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header{display:flex;justify-content:space-between;align-items:center;height:72px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;letter-spacing:-.3px}
+.logo i{width:24px;height:24px;border-radius:7px;background:#fff;display:grid;place-items:center}
+header a{color:var(--fg2);font-size:14px;text-decoration:none}
+header a:hover{color:var(--fg)}
+
+.hero{padding:72px 0 40px;text-align:center}
+h1{font-family:var(--sfd);font-size:clamp(40px,7vw,76px);line-height:1.02;letter-spacing:-.035em;font-weight:700;max-width:14ch;margin:0 auto}
+h1 .c{color:var(--cost)}
+.lede{margin:24px auto 0;max-width:34em;font-size:clamp(17px,2vw,20px);color:var(--fg2);letter-spacing:-.01em}
+
+form{margin:36px auto 0;max-width:440px;display:flex;gap:8px}
+input[type=email]{flex:1;min-width:0;height:52px;padding:0 16px;border-radius:12px;border:1px solid var(--hair);background:var(--field);color:var(--fg);font:inherit;font-size:16px;outline:none;transition:border-color .2s cubic-bezier(.2,.8,.2,1)}
+input[type=email]:focus{border-color:rgba(255,255,255,.4)}
+input::placeholder{color:var(--fg3)}
+button{height:52px;padding:0 22px;border-radius:12px;border:0;font:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:transform .15s cubic-bezier(.2,.8,.2,1),opacity .2s}
+button:active{transform:scale(.98)}
+.b-w{background:#fff;color:#000}
+.b-g{background:transparent;color:var(--fg);border:1px solid var(--hair)}
+.b-g:hover{border-color:rgba(255,255,255,.35)}
+.msg{min-height:22px;margin-top:12px;font-size:14px;color:var(--fg3)}
+.msg.ok{color:var(--ok)}.msg.err{color:var(--cost)}
+.fine{font-size:13px;color:var(--fg3);margin-top:4px}
+
+.phones{margin:56px auto 0;display:grid;grid-template-columns:repeat(4,1fr);gap:20px;align-items:start}
+.phones figure{border-radius:34px;overflow:hidden;box-shadow:0 0 0 1px var(--hair),0 30px 80px rgba(0,0,0,.6);background:#000}
+.phones figure:nth-child(even){margin-top:48px}
+.phones img{display:block;width:100%;height:auto}
+
+.points{margin:120px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:48px;border-top:1px solid var(--hair);padding-top:48px}
+.points h3{font-size:19px;font-weight:600;letter-spacing:-.02em}
+.points p{color:var(--fg2);margin-top:8px;font-size:16px}
+
+.price{margin:120px auto 0;max-width:560px;text-align:center}
+.price h2{font-family:var(--sfd);font-size:clamp(32px,5vw,48px);letter-spacing:-.03em;line-height:1.08;font-weight:700}
+.amt{font-family:var(--sfd);font-size:64px;font-weight:700;letter-spacing:-.04em;margin-top:28px;line-height:1}
+.amt span{font-size:20px;color:var(--fg2);font-weight:500;letter-spacing:-.01em;margin-left:6px}
+.price .meta{color:var(--fg2);margin-top:12px}
+.cmp{margin:28px auto 0;max-width:380px;display:grid;grid-template-columns:52px 1fr 60px;gap:10px 14px;align-items:center;font-size:14px;color:var(--fg3);text-align:left}
+.cmp b{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.cmp b i{display:block;height:100%}
+.cmp .v{text-align:right}
+.price .cta{margin-top:32px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.price .cta button{min-width:300px}
+
+footer{margin:120px 0 0;padding:32px 0 48px;border-top:1px solid var(--hair);display:flex;justify-content:space-between;color:var(--fg3);font-size:13px}
+
+dialog{margin:auto;max-width:400px;width:calc(100% - 32px);background:#111113;color:var(--fg);border:1px solid var(--hair);border-radius:20px;padding:28px}
+dialog::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(8px)}
+dialog h3{font-size:20px;letter-spacing:-.02em}
+dialog p{color:var(--fg2);margin-top:8px;font-size:15px}
+dialog form{margin-top:20px;flex-direction:column;max-width:none}
+dialog .x{background:none;color:var(--fg3);height:auto;padding:8px;font-weight:500;font-size:14px}
+
+@media (max-width:860px){
+  .phones{grid-template-columns:repeat(2,1fr);gap:16px}
+  .phones figure{border-radius:24px}
+  .points{grid-template-columns:1fr;gap:32px}
+}
+@media (max-width:520px){
+  .wrap{padding:0 16px}
+  .hero{padding-top:40px}
+  form{flex-direction:column}
+  input[type=email]{flex:none;width:100%}
+  .phones figure:nth-child(even){margin-top:24px}
+  .price .cta button{min-width:0;width:100%}
+  footer{flex-direction:column;gap:8px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><i><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 3.2h8M2 6h5.2M2 8.8h2.6" stroke="#000" stroke-width="1.7" stroke-linecap="round"/></svg></i>ScrollTax</div>
+    <a href="#pricing">Pricing</a>
+  </header>
+
+  <section class="hero">
+    <h1 id="headline">Your feed costs you <span class="c num">$78.17</span> a day.</h1>
+    <p class="lede" id="lede">ScrollTax puts a price on every minute of Reels, TikTok and Shorts, then blocks them when you hit your limit. For people who are done doomscrolling and done paying $100 a year to stop.</p>
+
+    <form id="waitlist" novalidate>
+      <label for="email" style="position:absolute;left:-9999px">Email address</label>
+      <input id="email" name="email" type="email" autocomplete="email" placeholder="you@email.com" required>
+      <button class="b-w" type="submit">Join the waitlist</button>
+    </form>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+
+    <div class="phones">
+      <figure><img src="outputs/a1-scrolltax-dashboard.png" width="1179" height="2556" alt="Today screen: 2 hours 14 minutes of short-form video, costing $78.17 at $35 per hour"></figure>
+      <figure><img src="outputs/a2-scrolltax-shield.png" width="1179" height="2556" alt="Block screen when opening Instagram: 15 more minutes costs $8.75"></figure>
+      <figure><img src="outputs/b1-focus-battery.png" width="1179" height="2556" alt="Focus battery at 18 percent, drained by Reels and TikTok"></figure>
+      <figure><img src="outputs/b2-recovery-pricing.png" width="1179" height="2556" alt="14 hours 20 minutes reclaimed this week, $29.99 per year"></figure>
+    </div>
+  </section>
+
+  <section class="points">
+    <div><h3>See the real price</h3><p>Set your hourly rate once. Every scroll session shows up as dollars and days lost, not a vague screen-time number.</p></div>
+    <div><h3>Blocks that hold</h3><p>Built on Apple's Screen Time API. When you hit your limit, the app closes. Unlocking costs a 30-second wait.</p></div>
+    <div><h3>Win back your focus</h3><p>A focus battery that drains while you scroll and recharges while you stay off. Watch the hours come back each week.</p></div>
+  </section>
+
+  <section class="price" id="pricing">
+    <h2>One fair price. No upsells.</h2>
+    <div class="amt num">$29.99<span>/ year</span></div>
+    <p class="meta num">$2.50 a month · 70% less than Opal · Cancel anytime</p>
+    <div class="cmp num" aria-label="Yearly price comparison">
+      <span>ScrollTax</span><b><i style="width:30%;background:#fff"></i></b><span class="v">$29.99</span>
+      <span>Opal</span><b><i style="width:100%;background:rgba(255,255,255,.3)"></i></b><span class="v">$99.99</span>
+    </div>
+    <div class="cta">
+      <button class="b-w" id="reserve" type="button">Reserve $29.99/yr Early Access</button>
+      <p class="fine">No charge today. We'll email you before launch.</p>
+    </div>
+  </section>
+
+  <footer><span>© 2026 ScrollTax</span><span>iPhone app, coming 2027</span></footer>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlg-t">
+  <h3 id="dlg-t">You're early.</h3>
+  <p>ScrollTax isn't live yet. Leave your email and we'll hold the $29.99/year founding price for you.</p>
+  <form id="reserve-form" novalidate>
+    <label for="email2" style="position:absolute;left:-9999px">Email address</label>
+    <input id="email2" type="email" autocomplete="email" placeholder="you@email.com" required>
+    <button class="b-w" type="submit">Hold my price</button>
+    <p class="msg" id="msg2" role="status" aria-live="polite"></p>
+    <button class="x" type="button" id="dlg-close">Not now</button>
+  </form>
+</dialog>
+
+<script>
+/*
+  Wiring: set ENDPOINT to a Formspree URL (https://formspree.io/f/xxxx) or your
+  Cloudflare Worker route (e.g. /api/track). Every event is POSTed as JSON:
+  { event, email?, variant, ts, ref, utm_* }. With ENDPOINT empty, events are
+  only logged to the console and kept in localStorage under "st_events".
+  Angle test: ?v=b shows the focus-battery headline (Angle B); default is Angle A.
+*/
+const ENDPOINT = "";
+const qs = new URLSearchParams(location.search);
+const variant = qs.get("v") === "b" ? "b" : "a";
+
+if (variant === "b") {
+  document.getElementById("headline").innerHTML = 'Reels drained <span class="c num">82%</span> of your focus today.';
+  document.getElementById("lede").textContent = "A focus battery for adults. Watch short-form video drain it, block the apps that do, and get your deep work back. Without paying $100 a year for a blocker.";
+}
+
+function track(event, extra = {}) {
+  const payload = { event, variant, ts: new Date().toISOString(), ref: document.referrer || null, ...extra };
+  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content"]) if (qs.get(k)) payload[k] = qs.get(k);
+  console.info("[track]", payload);
+  try { const l = JSON.parse(localStorage.getItem("st_events") || "[]"); l.push(payload); localStorage.setItem("st_events", JSON.stringify(l.slice(-200))); } catch (_) {}
+  if (!ENDPOINT) return Promise.resolve(true);
+  return fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(payload), keepalive: true })
+    .then(r => r.ok).catch(() => false);
+}
+
+const valid = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+
+function bindForm(formId, inputId, msgId, event) {
+  const f = document.getElementById(formId), i = document.getElementById(inputId), m = document.getElementById(msgId);
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    const email = i.value.trim();
+    if (!valid(email)) { m.className = "msg err"; m.textContent = "Enter a valid email address."; i.focus(); return; }
+    const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.style.opacity = .6;
+    const ok = await track(event, { email });
+    btn.disabled = false; btn.style.opacity = "";
+    if (ok) { m.className = "msg ok"; m.textContent = "You're on the list. We'll email you before launch."; f.querySelector("input").value = ""; }
+    else { m.className = "msg err"; m.textContent = "Couldn't save that. Please try again."; }
+  });
+}
+bindForm("waitlist", "email", "msg", "waitlist_signup");
+bindForm("reserve-form", "email2", "msg2", "reserve_email");
+
+const dlg = document.getElementById("dlg");
+document.getElementById("reserve").addEventListener("click", () => {
+  track("fake_door_click", { plan: "annual_29.99" });
+  dlg.showModal();
+});
+document.getElementById("dlg-close").addEventListener("click", () => dlg.close());
+track("page_view");
+</script>
+</body>
+</html>
