@@ -6,7 +6,7 @@
 <title>MindTax — See what scrolling costs you</title>
 <meta name="description" content="A screen-time blocker for adults that shows what short-form video costs you in money and focus. $29.99/year, cancel anytime.">
 <meta property="og:title" content="MindTax — See what scrolling costs you">
-<meta property="og:image" content="outputs/a1-mindtax-dashboard.png">
+<meta property="og:image" content="https://yooh-an.github.io/mindtax-waitlist/outputs/a1-mindtax-dashboard.png">
 <meta name="theme-color" content="#000000">
 <style>
 :root{
@@ -109,7 +109,7 @@ dialog .x{background:none;color:var(--fg3);height:auto;padding:8px;font-weight:5
     </form>
     <p class="msg" id="msg" role="status" aria-live="polite"></p>
 
-    <div class="phones">
+    <div class="phones" id="phones">
       <figure><img src="outputs/a1-mindtax-dashboard.png" width="1179" height="2556" alt="Today screen: 2 hours 14 minutes of short-form video, costing $78.17 at $35 per hour"></figure>
       <figure><img src="outputs/a2-mindtax-shield.png" width="1179" height="2556" alt="Block screen when opening Instagram: 15 more minutes costs $8.75"></figure>
       <figure><img src="outputs/b1-focus-battery.png" width="1179" height="2556" alt="Focus battery at 18 percent, drained by Reels and TikTok"></figure>
@@ -166,15 +166,30 @@ dialog .x{background:none;color:var(--fg3);height:auto;padding:8px;font-weight:5
 const ENDPOINT = "https://formspree.io/f/xgayaegj";
 const SEND = new Set(["waitlist_signup", "reserve_email"]);
 const qs = new URLSearchParams(location.search);
-const variant = qs.get("v") === "b" ? "b" : "a";
+// Variant: explicit ?v=a|b wins; otherwise reuse the stored assignment, else
+// assign 50:50 at random and store it so reloads keep the same variant.
+const VKEY = "mindtax_variant";
+let variant_source = "url";
+const variant = (() => {
+  const v = qs.get("v");
+  if (v === "a" || v === "b") return v;
+  try { const s = localStorage.getItem(VKEY); if (s === "a" || s === "b") { variant_source = "stored"; return s; } } catch (_) {}
+  variant_source = "random";
+  const r = Math.random() < 0.5 ? "a" : "b";
+  try { localStorage.setItem(VKEY, r); } catch (_) {}
+  return r;
+})();
 
 if (variant === "b") {
+  // Lead with the Focus Battery screens (b1, b2), then the cost screens (a1, a2).
+  const ph = document.getElementById("phones"), figs = [...ph.children];
+  ph.prepend(figs[2], figs[3]);
   document.getElementById("headline").innerHTML = 'Reels drained <span class="c num">82%</span> of your focus today.';
   document.getElementById("lede").textContent = "A focus battery for adults. Watch short-form video drain it, block the apps that do, and get your deep work back. Without paying $100 a year for a blocker.";
 }
 
 function track(event, extra = {}) {
-  const payload = { event, variant, ts: new Date().toISOString(), ref: document.referrer || null, ...extra };
+  const payload = { event, variant, variant_source, ts: new Date().toISOString(), ref: document.referrer || null, ...extra };
   for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) if (qs.get(k)) payload[k] = qs.get(k);
   console.info("[track]", payload);
   try { const l = JSON.parse(localStorage.getItem("st_events") || "[]"); l.push(payload); localStorage.setItem("st_events", JSON.stringify(l.slice(-200))); } catch (_) {}
