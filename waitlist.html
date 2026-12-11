@@ -158,7 +158,8 @@ dialog .x{background:none;color:var(--fg3);height:auto;padding:8px;font-weight:5
   are POSTed, so page views and clicks never use up the quota:
     waitlist_signup  hero "Join the waitlist" form
     reserve_email    "Reserve $29.99/yr" dialog form (fake door)
-  Each submission includes event, variant (a/b), utm_* from the URL, ref and ts.
+  Each submission includes event, variant (a/b), variant_source, utm_source
+  (tiktok / ig / direct, or an explicit ?utm_source), other utm_* params, ref and ts.
   Every event (incl. page_view, fake_door_click) is also logged to the console
   and kept in localStorage under "st_events" for debugging only.
   Angle test: ?v=b shows the focus-battery headline (Angle B); default is Angle A.
@@ -166,6 +167,22 @@ dialog .x{background:none;color:var(--fg3);height:auto;padding:8px;font-weight:5
 const ENDPOINT = "https://formspree.io/f/xgayaegj";
 const SEND = new Set(["waitlist_signup", "reserve_email"]);
 const qs = new URLSearchParams(location.search);
+// Channel: explicit ?utm_source wins; else ?s=t|i (set by the /t and /i short
+// links); else the source stored on an earlier visit; else "direct".
+const SKEY = "mindtax_src", SRC = { t: "tiktok", i: "ig" };
+const source = (() => {
+  if (qs.get("utm_source")) return qs.get("utm_source");
+  const s = SRC[qs.get("s")];
+  if (s) { try { localStorage.setItem(SKEY, s); } catch (_) {} return s; }
+  try { const st = localStorage.getItem(SKEY); if (st) return st; } catch (_) {}
+  return "direct";
+})();
+// Drop ?s= from the address bar; keep any ?v= or utm_* params that were typed in.
+if (qs.has("s")) {
+  const rest = new URLSearchParams(qs); rest.delete("s");
+  const q = rest.toString();
+  try { history.replaceState(null, "", location.pathname + (q ? "?" + q : "") + location.hash); } catch (_) {}
+}
 // Variant: explicit ?v=a|b wins; otherwise reuse the stored assignment, else
 // assign 50:50 at random and store it so reloads keep the same variant.
 const VKEY = "mindtax_variant";
@@ -190,7 +207,8 @@ if (variant === "b") {
 
 function track(event, extra = {}) {
   const payload = { event, variant, variant_source, ts: new Date().toISOString(), ref: document.referrer || null, ...extra };
-  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) if (qs.get(k)) payload[k] = qs.get(k);
+  payload.utm_source = source;
+  for (const k of ["utm_medium", "utm_campaign", "utm_content", "utm_term"]) if (qs.get(k)) payload[k] = qs.get(k);
   console.info("[track]", payload);
   try { const l = JSON.parse(localStorage.getItem("st_events") || "[]"); l.push(payload); localStorage.setItem("st_events", JSON.stringify(l.slice(-200))); } catch (_) {}
   if (!ENDPOINT || !SEND.has(event)) return Promise.resolve(true);
