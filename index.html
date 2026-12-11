@@ -154,13 +154,17 @@ dialog .x{background:none;color:var(--fg3);height:auto;padding:8px;font-weight:5
 
 <script>
 /*
-  Wiring: set ENDPOINT to a Formspree URL (https://formspree.io/f/xxxx) or your
-  Cloudflare Worker route (e.g. /api/track). Every event is POSTed as JSON:
-  { event, email?, variant, ts, ref, utm_* }. With ENDPOINT empty, events are
-  only logged to the console and kept in localStorage under "st_events".
+  Formspree (free plan: 50 submissions/month). Only events that carry an email
+  are POSTed, so page views and clicks never use up the quota:
+    waitlist_signup  hero "Join the waitlist" form
+    reserve_email    "Reserve $29.99/yr" dialog form (fake door)
+  Each submission includes event, variant (a/b), utm_* from the URL, ref and ts.
+  Every event (incl. page_view, fake_door_click) is also logged to the console
+  and kept in localStorage under "st_events" for debugging only.
   Angle test: ?v=b shows the focus-battery headline (Angle B); default is Angle A.
 */
-const ENDPOINT = "";
+const ENDPOINT = "https://formspree.io/f/xgayaegj";
+const SEND = new Set(["waitlist_signup", "reserve_email"]);
 const qs = new URLSearchParams(location.search);
 const variant = qs.get("v") === "b" ? "b" : "a";
 
@@ -171,31 +175,43 @@ if (variant === "b") {
 
 function track(event, extra = {}) {
   const payload = { event, variant, ts: new Date().toISOString(), ref: document.referrer || null, ...extra };
-  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content"]) if (qs.get(k)) payload[k] = qs.get(k);
+  for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) if (qs.get(k)) payload[k] = qs.get(k);
   console.info("[track]", payload);
   try { const l = JSON.parse(localStorage.getItem("st_events") || "[]"); l.push(payload); localStorage.setItem("st_events", JSON.stringify(l.slice(-200))); } catch (_) {}
-  if (!ENDPOINT) return Promise.resolve(true);
-  return fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(payload), keepalive: true })
-    .then(r => r.ok).catch(() => false);
+  if (!ENDPOINT || !SEND.has(event)) return Promise.resolve(true);
+  payload._subject = `MindTax ${event} (v=${variant})`;
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 10000);
+  return fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(payload), signal: ctrl.signal })
+    .then(r => { if (!r.ok) r.json().then(j => console.warn("[formspree]", r.status, j)).catch(() => {}); return r.ok; })
+    .catch(err => { console.warn("[formspree]", err); return false; })
+    .finally(() => clearTimeout(timer));
 }
 
 const valid = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+const sentKey = event => "st_sent_" + event;
+const alreadySent = (event, email) => { try { return (JSON.parse(localStorage.getItem(sentKey(event)) || "[]")).includes(email); } catch (_) { return false; } };
+const markSent = (event, email) => { try { const l = JSON.parse(localStorage.getItem(sentKey(event)) || "[]"); l.push(email); localStorage.setItem(sentKey(event), JSON.stringify(l.slice(-20))); } catch (_) {} };
 
-function bindForm(formId, inputId, msgId, event) {
+function bindForm(formId, inputId, msgId, event, extra = {}) {
   const f = document.getElementById(formId), i = document.getElementById(inputId), m = document.getElementById(msgId);
+  const btn = f.querySelector("button[type=submit]");
+  let busy = false;
   f.addEventListener("submit", async e => {
     e.preventDefault();
-    const email = i.value.trim();
+    if (busy) return;
+    const email = i.value.trim().toLowerCase();
     if (!valid(email)) { m.className = "msg err"; m.textContent = "Enter a valid email address."; i.focus(); return; }
-    const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.style.opacity = .6;
-    const ok = await track(event, { email });
-    btn.disabled = false; btn.style.opacity = "";
-    if (ok) { m.className = "msg ok"; m.textContent = "You're on the list. We'll email you before launch."; f.querySelector("input").value = ""; }
+    const done = () => { m.className = "msg ok"; m.textContent = "You're on the list. We'll email you before launch."; i.value = ""; };
+    if (alreadySent(event, email)) { done(); return; }
+    busy = true; btn.disabled = true; btn.style.opacity = .6;
+    const ok = await track(event, { email, ...extra });
+    busy = false; btn.disabled = false; btn.style.opacity = "";
+    if (ok) { markSent(event, email); done(); }
     else { m.className = "msg err"; m.textContent = "Couldn't save that. Please try again."; }
   });
 }
 bindForm("waitlist", "email", "msg", "waitlist_signup");
-bindForm("reserve-form", "email2", "msg2", "reserve_email");
+bindForm("reserve-form", "email2", "msg2", "reserve_email", { plan: "annual_29.99" });
 
 const dlg = document.getElementById("dlg");
 document.getElementById("reserve").addEventListener("click", () => {
